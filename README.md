@@ -1,42 +1,73 @@
-# Blowfish coursework draft
+# Blowfish и контроль целостности файлов
 
-The project contains a dependency-free Python implementation of Blowfish and an
-educational 128-bit hash construction built on top of it.
+Учебный проект на Python 3.10 или новее. Используется только стандартная библиотека. Шифр Blowfish, режим CBC, дополнение PKCS#7 и хеширование реализованы в исходниках проекта.
 
-Files:
+Формат BF02 предназначен для опытов с небольшими файлами. Программа читает файл в память, а при хешировании разворачивает ключ Blowfish для каждого блока сообщения. Не используйте эту учебную конструкцию для защиты конфиденциальных данных.
 
-- `blowfish_cipher.py` implements the 64-bit Blowfish block cipher.
-- `blowfish_constants.py` contains the initial P-array and S-boxes.
-- `blowfish_hash128.py` implements the coursework hash construction.
-- `tests/` contains official Blowfish vectors and property tests for the hash.
-- `tools/generate_constants.py` recreates the constants file from Bruce
-  Schneier's published table.
+## Запуск
 
-Run all tests from this directory:
+Выполните команды в терминале macOS или Linux. Для сохранения файлов без перезаписи нужна файловая система с поддержкой жёстких ссылок.
 
 ```bash
-PYTHONPATH=. python3 -m unittest discover -s tests -v
+git clone https://github.com/StailFX/blowfish-coursework.git
+cd blowfish-coursework
+python3 --version
+python3 -m unittest discover -s tests -v
 ```
 
-Minimal encryption example:
+Команда запускает все тесты из каталога `tests`. При успешном завершении последняя строка содержит `OK`.
 
-```python
-from blowfish_cipher import BlowfishCipher
+## Пример с текстовым файлом
 
-cipher = BlowfishCipher(b"example-key")
-ciphertext = cipher.encrypt_block(b"OpenAI!!")
-plaintext = cipher.decrypt_block(ciphertext)
+```bash
+mkdir example
+printf 'Пример для Blowfish\n' > example/note.txt
+python3 cli.py keygen example/demo.key
+python3 cli.py encrypt example/note.txt example/note.bf --key example/demo.key
+python3 cli.py decrypt example/note.bf example/restored.txt --key example/demo.key
+cmp example/note.txt example/restored.txt && echo 'Файлы совпадают'
 ```
 
-Hash example:
+Команда `keygen` создаёт случайный двоичный ключ длиной 32 байта. При расшифровании укажите тот же ключ. Храните его отдельно от шифртекста и не публикуйте. Аргумент `--key` принимает путь к файлу. Все три команды отказываются перезаписывать существующий файл результата. Для следующего опыта выберите новые имена.
 
-```python
-from blowfish_hash128 import blowfish_hash128
+## Проверка на файлах и обнаружение изменений
 
-digest = blowfish_hash128("Криптография".encode("utf-8"))
-print(digest.hex())
+```bash
+python3 demo.py --files
+python3 demo.py --integrity
+python3 demo.py
+python3 demo.py --json
 ```
 
-The hash function is an original educational construction. It has not been
-standardized or independently cryptanalyzed, so it must not be used to protect
-passwords, files, network traffic, signatures, or other real data.
+Первый режим проверяет восстановление пустого файла, одного полного блока, текста UTF-8, изображения PNG и архива ZIP. Для каждой пары программа сравнивает байты и контрольные суммы SHA-256. Второй режим изменяет один байт шифртекста по смещению 12 и проверяет, что программа сообщает об ошибке `integrity check failed` и не создаёт выходной файл. Оба опыта проходят во временном каталоге. Без параметров программа выполняет обе проверки. Ключ `--json` выводит результаты в формате JSON.
+
+## Устройство программы
+
+| Файл | Назначение |
+| --- | --- |
+| `blowfish_cipher.py` | Развёртка ключа, шифрование и расшифрование блока из 8 байт |
+| `blowfish_constants.py` | Начальные значения массива P и четырёх таблиц S |
+| `integrity.py` | Хеширование по схеме Дэвиса — Мейера и вычисление HMAC |
+| `file_crypto.py` | Обработка файлов BF02, CBC, дополнение и проверка целостности |
+| `blowfish_hash128.py` | Отдельный эксперимент с двумя 64-битовыми ветвями и выходом 128 бит |
+| `cli.py`, `demo.py` | Работа с файлами пользователя и воспроизводимые опыты |
+| `tools/generate_constants.py` | Вспомогательный скрипт для повторного получения таблиц с сайта Брюса Шнайера |
+
+Таблицы уже входят в проект. Для обычного запуска доступ к сети не требуется.
+
+## Формат BF02
+
+| Поле | Размер в байтах |
+| --- | ---: |
+| Сигнатура `BF02` | 4 |
+| Случайный вектор инициализации CBC | 8 |
+| Шифртекст с учётом PKCS#7 | Кратно 8, минимум 8 |
+| Тег HMAC | 8 |
+
+Для получения двух 16-байтовых подключей программа шифрует четыре различных фиксированных блока на основном ключе. Один подключ используется для CBC, второй для HMAC. В схеме Дэвиса — Мейера очередные 16 байт сообщения задают ключ Blowfish, а состояние занимает 8 байт. Тег охватывает сигнатуру, вектор инициализации и весь шифртекст. Программа проверяет тег до расшифрования. При несовпадении проверка завершается ошибкой.
+
+## Материалы
+
+- [Описание Blowfish и исходные таблицы](https://www.schneier.com/academic/blowfish/)
+- [Тестовые векторы Blowfish](https://www.schneier.com/wp-content/uploads/2015/12/vectors-2.txt)
+- [HMAC, RFC 2104](https://www.rfc-editor.org/rfc/rfc2104)
