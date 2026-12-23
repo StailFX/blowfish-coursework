@@ -71,3 +71,11 @@ python3 demo.py --json
 - [Описание Blowfish и исходные таблицы](https://www.schneier.com/academic/blowfish/)
 - [Тестовые векторы Blowfish](https://www.schneier.com/wp-content/uploads/2015/12/vectors-2.txt)
 - [HMAC, RFC 2104](https://www.rfc-editor.org/rfc/rfc2104)
+
+## Эксперименты для отчёта
+
+```bash
+python3 research.py vectors    # тест-векторы
+python3 research.py avalanche  # лавинный эффект
+python3 research.py speed      # скорость
+```
